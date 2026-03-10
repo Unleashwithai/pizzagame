@@ -1,0 +1,882 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>🍕 Pizza Chef!</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@400;700;900&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --red: #FF4136;
+    --orange: #FF851B;
+    --yellow: #FFD700;
+    --green: #2ECC40;
+    --blue: #0074D9;
+    --purple: #B10DC9;
+    --pink: #FF69B4;
+    --cream: #FFF8E7;
+    --brown: #8B4513;
+    --dough: #F5DEB3;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Nunito', sans-serif;
+    background: var(--cream);
+    min-height: 100vh;
+    overflow-x: hidden;
+    background-image:
+      radial-gradient(circle at 10% 20%, rgba(255,65,54,0.08) 0%, transparent 50%),
+      radial-gradient(circle at 90% 80%, rgba(255,133,27,0.08) 0%, transparent 50%);
+  }
+
+  /* Floating background emojis */
+  .bg-floaties {
+    position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+    pointer-events: none; z-index: 0; overflow: hidden;
+  }
+  .bg-floaties span {
+    position: absolute;
+    font-size: clamp(1.5rem, 3vw, 2.5rem);
+    opacity: 0.12;
+    animation: floatUp linear infinite;
+  }
+
+  @keyframes floatUp {
+    0%   { transform: translateY(110vh) rotate(0deg); opacity: 0; }
+    10%  { opacity: 0.12; }
+    90%  { opacity: 0.12; }
+    100% { transform: translateY(-10vh) rotate(360deg); opacity: 0; }
+  }
+
+  /* ── HEADER ── */
+  header {
+    position: relative; z-index: 10;
+    text-align: center;
+    padding: 18px 20px 0;
+  }
+  header h1 {
+    font-family: 'Fredoka One', cursive;
+    font-size: clamp(2rem, 6vw, 3.2rem);
+    color: var(--red);
+    text-shadow: 3px 3px 0 #fff, 5px 5px 0 rgba(0,0,0,0.08);
+    letter-spacing: 1px;
+  }
+  header h1 span { color: var(--orange); }
+
+  .score-bar {
+    display: flex; justify-content: center; align-items: center; gap: 24px;
+    margin-top: 8px;
+  }
+  .score-pill {
+    background: white;
+    border-radius: 30px;
+    padding: 6px 18px;
+    font-weight: 900;
+    font-size: 1rem;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.1);
+    color: #333;
+  }
+  .score-pill .label { color: #888; font-size: 0.75rem; display: block; }
+  .score-pill .val { color: var(--red); font-size: 1.3rem; font-family: 'Fredoka One', cursive; }
+
+  /* ── MAIN GAME ── */
+  #game {
+    position: relative; z-index: 10;
+    max-width: 700px;
+    margin: 0 auto;
+    padding: 10px 16px 40px;
+  }
+
+  /* instruction bubble */
+  #instruction {
+    background: white;
+    border-radius: 20px;
+    padding: 14px 22px;
+    text-align: center;
+    font-size: clamp(1.1rem, 3.5vw, 1.4rem);
+    font-weight: 700;
+    color: #333;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.1);
+    margin-bottom: 14px;
+    border-left: 6px solid var(--orange);
+    position: relative;
+  }
+  #instruction .big-num {
+    font-family: 'Fredoka One', cursive;
+    font-size: clamp(2rem, 7vw, 3rem);
+    color: var(--red);
+    display: block;
+  }
+  #instruction .speak-btn {
+    background: none; border: none; cursor: pointer;
+    font-size: 1.4rem; vertical-align: middle; margin-left: 6px;
+    transition: transform 0.2s;
+  }
+  #instruction .speak-btn:hover { transform: scale(1.25); }
+
+  /* PIZZA AREA */
+  #pizza-wrap {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    margin: 0 auto 14px;
+    position: relative;
+    width: min(340px, 90vw);
+    height: min(340px, 90vw);
+  }
+
+  #pizza-base {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    background: radial-gradient(circle at 40% 35%, #f8e9c0, var(--dough));
+    box-shadow:
+      0 0 0 10px #e8b87a,
+      0 8px 30px rgba(0,0,0,0.2);
+    position: relative;
+    overflow: hidden;
+  }
+
+  /* tomato sauce layer */
+  #pizza-base::before {
+    content: '';
+    position: absolute;
+    top: 10%; left: 10%;
+    width: 80%; height: 80%;
+    border-radius: 50%;
+    background: radial-gradient(circle at 45% 40%, #e84545, #c0392b);
+    opacity: 0.85;
+  }
+
+  /* cheese layer */
+  #pizza-base::after {
+    content: '';
+    position: absolute;
+    top: 14%; left: 14%;
+    width: 72%; height: 72%;
+    border-radius: 50%;
+    background: radial-gradient(circle at 40% 35%, #ffe066, #f5c842);
+    opacity: 0.9;
+  }
+
+  #toppings-layer {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    pointer-events: none;
+  }
+
+  .topping {
+    position: absolute;
+    font-size: clamp(1.2rem, 4vw, 2rem);
+    transform: translate(-50%, -50%);
+    animation: popIn 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+    filter: drop-shadow(1px 2px 2px rgba(0,0,0,0.3));
+    pointer-events: none;
+  }
+
+  @keyframes popIn {
+    0%   { transform: translate(-50%,-50%) scale(0) rotate(-30deg); opacity: 0; }
+    100% { transform: translate(-50%,-50%) scale(1) rotate(0deg);   opacity: 1; }
+  }
+
+  /* TOPPING BUTTONS */
+  #topping-picker {
+    text-align: center;
+    margin-bottom: 12px;
+  }
+  #topping-picker p {
+    font-weight: 700; color: #666;
+    margin-bottom: 8px; font-size: 0.95rem;
+  }
+  #topping-btns {
+    display: flex; flex-wrap: wrap;
+    justify-content: center; gap: 10px;
+  }
+  .top-btn {
+    background: white;
+    border: 3px solid #ddd;
+    border-radius: 16px;
+    padding: 8px 14px;
+    font-size: clamp(1.4rem, 4vw, 1.8rem);
+    cursor: pointer;
+    transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s;
+    box-shadow: 0 3px 8px rgba(0,0,0,0.1);
+    user-select: none;
+  }
+  .top-btn:hover  { transform: scale(1.18); border-color: var(--orange); box-shadow: 0 6px 16px rgba(255,133,27,0.3); }
+  .top-btn:active { transform: scale(0.95); }
+  .top-btn.selected { border-color: var(--green); background: #e8fde8; }
+
+  /* COUNT DISPLAY */
+  #count-display {
+    text-align: center;
+    margin-bottom: 14px;
+  }
+  #count-display .count-num {
+    font-family: 'Fredoka One', cursive;
+    font-size: clamp(1.8rem, 5vw, 2.4rem);
+    color: #333;
+  }
+  #count-display .count-num span {
+    color: var(--orange);
+  }
+
+  /* ACTION BUTTONS */
+  #action-btns {
+    display: flex; justify-content: center; gap: 14px; flex-wrap: wrap;
+  }
+
+  .action-btn {
+    font-family: 'Fredoka One', cursive;
+    font-size: clamp(1rem, 3vw, 1.2rem);
+    padding: 12px 28px;
+    border: none;
+    border-radius: 50px;
+    cursor: pointer;
+    transition: transform 0.15s, box-shadow 0.15s;
+    box-shadow: 0 4px 0 rgba(0,0,0,0.15);
+    letter-spacing: 0.5px;
+  }
+  .action-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,0.15); }
+
+  #btn-serve {
+    background: linear-gradient(135deg, var(--green), #27ae60);
+    color: white;
+    font-size: clamp(1.1rem, 3.5vw, 1.4rem);
+    padding: 14px 36px;
+  }
+  #btn-undo {
+    background: linear-gradient(135deg, #ddd, #bbb);
+    color: #555;
+  }
+  #btn-clear {
+    background: linear-gradient(135deg, #ff9999, var(--red));
+    color: white;
+  }
+
+  /* FEEDBACK OVERLAY */
+  #feedback {
+    display: none;
+    position: fixed;
+    top: 0; left: 0; width: 100%; height: 100%;
+    z-index: 200;
+    justify-content: center;
+    align-items: center;
+    flex-direction: column;
+    background: rgba(0,0,0,0.45);
+    backdrop-filter: blur(4px);
+  }
+  #feedback.show { display: flex; }
+
+  #feedback-card {
+    background: white;
+    border-radius: 30px;
+    padding: 40px 50px;
+    text-align: center;
+    max-width: 360px;
+    width: 90%;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+    animation: bounceIn 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  }
+  @keyframes bounceIn {
+    0%   { transform: scale(0.4); opacity: 0; }
+    100% { transform: scale(1);   opacity: 1; }
+  }
+
+  #feedback-emoji { font-size: 5rem; display: block; }
+  #feedback-msg {
+    font-family: 'Fredoka One', cursive;
+    font-size: 2rem;
+    color: #333;
+    margin: 10px 0 6px;
+  }
+  #feedback-sub {
+    font-size: 1rem; color: #666; margin-bottom: 20px;
+  }
+  #btn-next {
+    font-family: 'Fredoka One', cursive;
+    font-size: 1.3rem;
+    padding: 14px 40px;
+    border: none;
+    border-radius: 50px;
+    cursor: pointer;
+    box-shadow: 0 4px 0 rgba(0,0,0,0.15);
+    transition: transform 0.15s;
+  }
+  #btn-next:active { transform: translateY(3px); }
+
+  .confetti-piece {
+    position: fixed;
+    width: 10px; height: 10px;
+    border-radius: 2px;
+    animation: confettiFall linear forwards;
+    z-index: 300;
+    pointer-events: none;
+  }
+  @keyframes confettiFall {
+    0%   { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+    100% { transform: translateY(110vh) rotate(720deg); opacity: 0; }
+  }
+
+  /* PROGRESS BAR */
+  #progress-bar-wrap {
+    max-width: 700px; margin: 6px auto 0;
+    padding: 0 16px;
+    position: relative; z-index: 10;
+  }
+  #progress-bar-bg {
+    background: #e0e0e0;
+    border-radius: 20px;
+    height: 12px;
+    overflow: hidden;
+  }
+  #progress-bar-fill {
+    height: 100%;
+    border-radius: 20px;
+    background: linear-gradient(90deg, var(--orange), var(--red));
+    transition: width 0.6s ease;
+    width: 0%;
+  }
+
+  /* STARS DISPLAY */
+  #stars-row {
+    text-align: center;
+    font-size: 1.4rem;
+    margin-top: 4px;
+    letter-spacing: 2px;
+  }
+
+  /* Welcome screen */
+  #welcome {
+    position: fixed; top: 0; left: 0;
+    width: 100%; height: 100%;
+    background: linear-gradient(160deg, #fff8e7, #ffe0b2);
+    z-index: 500;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    padding: 20px;
+  }
+  #welcome h1 {
+    font-family: 'Fredoka One', cursive;
+    font-size: clamp(2.4rem, 8vw, 4rem);
+    color: var(--red);
+    text-shadow: 4px 4px 0 #fff, 6px 6px 0 rgba(0,0,0,0.08);
+    margin-bottom: 10px;
+  }
+  #welcome p {
+    font-size: clamp(1rem, 3.5vw, 1.3rem);
+    color: #666; max-width: 400px;
+    margin-bottom: 30px;
+    line-height: 1.5;
+  }
+  #welcome .pizza-icon { font-size: clamp(4rem, 15vw, 7rem); margin-bottom: 16px; animation: wobble 2s ease-in-out infinite; }
+  @keyframes wobble {
+    0%,100% { transform: rotate(-5deg) scale(1); }
+    50%      { transform: rotate(5deg)  scale(1.05); }
+  }
+  #btn-start {
+    font-family: 'Fredoka One', cursive;
+    font-size: 1.6rem;
+    padding: 16px 50px;
+    background: linear-gradient(135deg, var(--red), var(--orange));
+    color: white;
+    border: none;
+    border-radius: 60px;
+    cursor: pointer;
+    box-shadow: 0 6px 0 #c0392b, 0 10px 30px rgba(255,65,54,0.4);
+    transition: transform 0.15s, box-shadow 0.15s;
+  }
+  #btn-start:active { transform: translateY(4px); box-shadow: 0 2px 0 #c0392b; }
+
+  /* Completion screen */
+  #completion {
+    display: none;
+    position: fixed; top: 0; left: 0;
+    width: 100%; height: 100%;
+    background: linear-gradient(160deg, #fffde7, #fff8e1);
+    z-index: 400;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    padding: 20px;
+  }
+  #completion.show { display: flex; }
+  #completion h2 {
+    font-family: 'Fredoka One', cursive;
+    font-size: clamp(2rem, 7vw, 3.5rem);
+    color: var(--red);
+    margin: 10px 0;
+  }
+  #completion p { font-size: 1.1rem; color: #666; margin-bottom: 24px; }
+  #completion .big-star { font-size: 5rem; }
+  #btn-restart {
+    font-family: 'Fredoka One', cursive;
+    font-size: 1.4rem;
+    padding: 14px 40px;
+    background: linear-gradient(135deg, var(--orange), var(--yellow));
+    color: white;
+    border: none; border-radius: 50px; cursor: pointer;
+    box-shadow: 0 5px 0 #e67e00;
+    transition: transform 0.15s;
+    color: #7a4000;
+  }
+
+  /* Loading spinner */
+  .loading-ring {
+    display: inline-block; width: 20px; height: 20px;
+    border: 3px solid rgba(255,255,255,0.4);
+    border-top-color: white;
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    vertical-align: middle; margin-left: 6px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<!-- Floating BG -->
+<div class="bg-floaties" id="bg-floaties"></div>
+
+<!-- Welcome Screen -->
+<div id="welcome">
+  <div class="pizza-icon">🍕</div>
+  <h1>Pizza Chef!</h1>
+  <p>Help Chef put the <strong>right number of toppings</strong> on each pizza! 🧑‍🍳</p>
+  <button id="btn-start" onclick="startGame()">Let's Cook! 🍕</button>
+</div>
+
+<!-- Completion Screen -->
+<div id="completion">
+  <div class="big-star">⭐</div>
+  <h2>Amazing Chef! 🎉</h2>
+  <p id="final-score-msg">You made all the pizzas perfectly!</p>
+  <button id="btn-restart" onclick="restartGame()">Play Again! 🍕</button>
+</div>
+
+<!-- HEADER -->
+<header>
+  <h1>🍕 Pizza <span>Chef!</span></h1>
+  <div class="score-bar">
+    <div class="score-pill">
+      <span class="label">Score</span>
+      <span class="val" id="score-val">0</span>
+    </div>
+    <div class="score-pill">
+      <span class="label">Pizza</span>
+      <span class="val" id="pizza-num">1 / 10</span>
+    </div>
+  </div>
+</header>
+
+<!-- Progress Bar -->
+<div id="progress-bar-wrap">
+  <div id="progress-bar-bg"><div id="progress-bar-fill"></div></div>
+</div>
+<div id="stars-row" id="stars-row"></div>
+
+<!-- GAME -->
+<div id="game">
+
+  <!-- Instruction -->
+  <div id="instruction">
+    <span class="big-num" id="target-num-display">?</span>
+    <span id="instr-text">Add <strong id="target-word">?</strong> toppings!</span>
+    <button class="speak-btn" onclick="speakInstruction()" title="Hear it again!">🔊</button>
+  </div>
+
+  <!-- Pizza -->
+  <div id="pizza-wrap">
+    <div id="pizza-base"></div>
+    <div id="toppings-layer"></div>
+  </div>
+
+  <!-- Count display -->
+  <div id="count-display">
+    <span class="count-num">Toppings on pizza: <span id="current-count">0</span></span>
+  </div>
+
+  <!-- Topping picker -->
+  <div id="topping-picker">
+    <p>Choose your topping 👇</p>
+    <div id="topping-btns"></div>
+  </div>
+
+  <!-- Action buttons -->
+  <div id="action-btns">
+    <button class="action-btn" id="btn-undo"  onclick="undoTopping()">↩️ Undo</button>
+    <button class="action-btn" id="btn-clear" onclick="clearToppings()">🗑️ Clear</button>
+    <button class="action-btn" id="btn-serve" onclick="checkAnswer()">🍕 Serve It!</button>
+  </div>
+
+</div>
+
+<!-- Feedback Overlay -->
+<div id="feedback">
+  <div id="feedback-card">
+    <span id="feedback-emoji">🎉</span>
+    <div id="feedback-msg">Amazing!</div>
+    <div id="feedback-sub"></div>
+    <button id="btn-next" onclick="nextRound()">Next Pizza! 🍕</button>
+  </div>
+</div>
+
+<script>
+const TTS_PROXY = '/api/tts';
+
+// ── Config ──────────────────────────────────────────────────
+const NUMBERS = [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20];
+const WORDS = ['zero','one','two','three','four','five','six','seven','eight','nine',
+               'ten','eleven','twelve','thirteen','fourteen','fifteen','sixteen',
+               'seventeen','eighteen','nineteen','twenty'];
+
+const TOPPINGS = [
+  { emoji: '🍄', name: 'mushroom' },
+  { emoji: '🫑', name: 'pepper' },
+  { emoji: '🫒', name: 'olive' },
+  { emoji: '🧅', name: 'onion' },
+  { emoji: '🍅', name: 'tomato' },
+  { emoji: '🥓', name: 'bacon' },
+  { emoji: '🌶️', name: 'chilli' },
+  { emoji: '🧄', name: 'garlic' },
+];
+
+const POSITIVE = [
+  "Woo-hoo! Perfect pizza!", "Amazing job, chef!", "You're a pizza superstar!",
+  "Delicious! Exactly right!", "Brilliant! That's perfect!", "Great counting!",
+  "You nailed it! Well done!", "Fantastic chef skills!"
+];
+const ENCOURAGE = [
+  "Oops! Let's try again!", "Nearly there, keep going!", "You can do it!",
+  "Don't worry, try once more!"
+];
+
+// ── State ────────────────────────────────────────────────────
+let queue = [];
+let targetNumber = 0;
+let currentToppings = [];
+let selectedTopping = null;
+let score = 0;
+let roundIndex = 0;
+const TOTAL_ROUNDS = 10;
+let audioCache = {};
+let toppingPositions = [];
+
+// ── Background floaties ──────────────────────────────────────
+function buildBg() {
+  const icons = ['🍕','🍅','🧀','🍄','⭐','🌟','✨','🎉'];
+  const wrap = document.getElementById('bg-floaties');
+  for (let i = 0; i < 18; i++) {
+    const s = document.createElement('span');
+    s.textContent = icons[i % icons.length];
+    s.style.left = Math.random() * 100 + 'vw';
+    s.style.animationDuration = (12 + Math.random() * 18) + 's';
+    s.style.animationDelay = (Math.random() * 20) + 's';
+    s.style.fontSize = (1.2 + Math.random() * 1.8) + 'rem';
+    wrap.appendChild(s);
+  }
+}
+
+// ── Audio ────────────────────────────────────────────────────
+async function speak(text) {
+  try {
+    if (audioCache[text]) {
+      const audio = new Audio(audioCache[text]);
+      await audio.play();
+      return;
+    }
+    const resp = await fetch(TTS_PROXY, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text })
+    });
+    if (!resp.ok) return;
+    const blob = await resp.blob();
+    const url = URL.createObjectURL(blob);
+    audioCache[text] = url;
+    const audio = new Audio(url);
+    await audio.play();
+  } catch(e) {
+    console.log('Audio error:', e);
+  }
+}
+
+function speakInstruction() {
+  const word = WORDS[targetNumber];
+  if (targetNumber === 0) {
+    speak(`Can you make a pizza with zero toppings? Don't put anything on it!`);
+  } else {
+    speak(`Put ${word} topping${targetNumber !== 1 ? 's' : ''} on the pizza! ${word}!`);
+  }
+}
+
+// ── Game Setup ───────────────────────────────────────────────
+function buildQueue() {
+  // Pick 10 random numbers from 0-20, weighted toward lower numbers for young kids
+  const pool = [];
+  for (let i = 0; i <= 10; i++) pool.push(i, i); // double weight 0-10
+  for (let i = 11; i <= 20; i++) pool.push(i);
+  const shuffled = pool.sort(() => Math.random() - 0.5);
+  const seen = new Set();
+  queue = [];
+  for (const n of shuffled) {
+    if (!seen.has(n) && queue.length < TOTAL_ROUNDS) {
+      seen.add(n); queue.push(n);
+    }
+  }
+}
+
+function buildToppingButtons() {
+  const wrap = document.getElementById('topping-btns');
+  wrap.innerHTML = '';
+  TOPPINGS.forEach((t, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'top-btn';
+    btn.textContent = t.emoji;
+    btn.title = t.name;
+    btn.onclick = () => selectTopping(i);
+    wrap.appendChild(btn);
+  });
+  // Auto-select first
+  selectTopping(0);
+}
+
+function selectTopping(idx) {
+  selectedTopping = idx;
+  document.querySelectorAll('.top-btn').forEach((b, i) => {
+    b.classList.toggle('selected', i === idx);
+  });
+}
+
+function startGame() {
+  document.getElementById('welcome').style.display = 'none';
+  buildBg();
+  buildQueue();
+  buildToppingButtons();
+  score = 0; roundIndex = 0;
+  updateScoreUI();
+  loadRound();
+}
+
+function loadRound() {
+  targetNumber = queue[roundIndex];
+  currentToppings = [];
+  toppingPositions = [];
+  renderToppings();
+  updateCountDisplay();
+  updateInstruction();
+  updatePizzaNum();
+  updateProgress();
+
+  document.getElementById('pizza-num').textContent = `${roundIndex+1} / ${TOTAL_ROUNDS}`;
+
+  setTimeout(() => speakInstruction(), 400);
+}
+
+function updateInstruction() {
+  const word = WORDS[targetNumber];
+  document.getElementById('target-num-display').textContent = targetNumber;
+  document.getElementById('target-word').textContent = word;
+  if (targetNumber === 0) {
+    document.getElementById('instr-text').innerHTML = `Don't add any toppings!`;
+  } else {
+    document.getElementById('instr-text').innerHTML = `Add <strong id="target-word">${word}</strong> topping${targetNumber !== 1 ? 's' : ''}!`;
+  }
+}
+
+function updateScoreUI() {
+  document.getElementById('score-val').textContent = score;
+}
+
+function updatePizzaNum() {
+  document.getElementById('pizza-num').textContent = `${roundIndex+1} / ${TOTAL_ROUNDS}`;
+}
+
+function updateProgress() {
+  const pct = (roundIndex / TOTAL_ROUNDS) * 100;
+  document.getElementById('progress-bar-fill').style.width = pct + '%';
+}
+
+function updateCountDisplay() {
+  document.getElementById('current-count').textContent = currentToppings.length;
+}
+
+// ── Pizza interaction ────────────────────────────────────────
+document.getElementById('pizza-wrap').addEventListener('click', function(e) {
+  if (targetNumber === 0) {
+    speak("No toppings this time! Leave the pizza empty!");
+    return;
+  }
+  const rect = this.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  const y = e.clientY - rect.top;
+  const px = (x / rect.width) * 100;
+  const py = (y / rect.height) * 100;
+
+  // Only allow if inside the pizza (rough circle check)
+  const cx = 50, cy = 50;
+  const dist = Math.sqrt((px-cx)**2 + (py-cy)**2);
+  if (dist > 45) return; // outside crust
+
+  if (selectedTopping === null) return;
+  addTopping(px, py);
+});
+
+function addTopping(px, py) {
+  const t = TOPPINGS[selectedTopping];
+  currentToppings.push({ emoji: t.emoji, px, py });
+  renderToppings();
+  updateCountDisplay();
+
+  // Little count speak for every 5th topping
+  if (currentToppings.length === targetNumber) {
+    speak(`${WORDS[currentToppings.length]}! That's it!`);
+  } else if (currentToppings.length % 5 === 0 && currentToppings.length > 0) {
+    speak(WORDS[currentToppings.length]);
+  }
+}
+
+function renderToppings() {
+  const layer = document.getElementById('toppings-layer');
+  layer.innerHTML = '';
+  currentToppings.forEach((t, i) => {
+    const el = document.createElement('span');
+    el.className = 'topping';
+    el.textContent = t.emoji;
+    el.style.left = t.px + '%';
+    el.style.top  = t.py + '%';
+    el.style.animationDelay = '0s';
+    layer.appendChild(el);
+  });
+}
+
+function undoTopping() {
+  if (currentToppings.length === 0) return;
+  currentToppings.pop();
+  renderToppings();
+  updateCountDisplay();
+}
+
+function clearToppings() {
+  currentToppings = [];
+  renderToppings();
+  updateCountDisplay();
+}
+
+// ── Check answer ─────────────────────────────────────────────
+function checkAnswer() {
+  const count = currentToppings.length;
+  if (count === targetNumber) {
+    // Correct!
+    score += 10;
+    updateScoreUI();
+    showFeedback(true, count);
+    launchConfetti();
+    const msg = POSITIVE[Math.floor(Math.random() * POSITIVE.length)];
+    setTimeout(() => speak(msg), 300);
+  } else {
+    // Wrong
+    showFeedback(false, count);
+    const msg = ENCOURAGE[Math.floor(Math.random() * ENCOURAGE.length)];
+    if (count < targetNumber) {
+      speak(`You have ${WORDS[count]}. You need ${WORDS[targetNumber]}. Add ${targetNumber - count} more!`);
+    } else {
+      speak(`Too many! You have ${WORDS[count]}. You need ${WORDS[targetNumber]}. Remove some toppings!`);
+    }
+  }
+}
+
+function showFeedback(correct, count) {
+  const fb = document.getElementById('feedback');
+  const emoji = document.getElementById('feedback-emoji');
+  const msg   = document.getElementById('feedback-msg');
+  const sub   = document.getElementById('feedback-sub');
+  const btn   = document.getElementById('btn-next');
+
+  if (correct) {
+    emoji.textContent = ['🎉','⭐','🏆','🌟','👏'][Math.floor(Math.random()*5)];
+    msg.textContent   = 'Perfect Pizza!';
+    msg.style.color   = '#27ae60';
+    sub.textContent   = `${WORDS[targetNumber].charAt(0).toUpperCase() + WORDS[targetNumber].slice(1)} toppings — just right!`;
+    btn.style.background = 'linear-gradient(135deg, #2ECC40, #27ae60)';
+    btn.style.color  = 'white';
+    if (roundIndex + 1 >= TOTAL_ROUNDS) {
+      btn.textContent = 'Finish! 🏆';
+    } else {
+      btn.textContent = 'Next Pizza! 🍕';
+    }
+  } else {
+    emoji.textContent = '😅';
+    msg.textContent   = 'Not quite!';
+    msg.style.color   = '#e67e22';
+    const diff = count - targetNumber;
+    sub.textContent   = diff > 0
+      ? `You have ${count}. Remove ${diff} topping${diff>1?'s':''}!`
+      : `You have ${count}. Add ${-diff} more topping${-diff>1?'s':''}!`;
+    btn.textContent   = 'Try Again 🔄';
+    btn.style.background = 'linear-gradient(135deg, #f39c12, #e67e22)';
+    btn.style.color  = 'white';
+  }
+
+  fb.classList.add('show');
+  document.getElementById('btn-next').dataset.correct = correct ? '1' : '0';
+}
+
+function nextRound() {
+  document.getElementById('feedback').classList.remove('show');
+  const wasCorrect = document.getElementById('btn-next').dataset.correct === '1';
+
+  if (wasCorrect) {
+    roundIndex++;
+    if (roundIndex >= TOTAL_ROUNDS) {
+      showCompletion();
+      return;
+    }
+  }
+  loadRound();
+}
+
+// ── Confetti ─────────────────────────────────────────────────
+function launchConfetti() {
+  const colors = ['#FF4136','#FF851B','#FFD700','#2ECC40','#0074D9','#B10DC9','#FF69B4'];
+  for (let i = 0; i < 60; i++) {
+    const el = document.createElement('div');
+    el.className = 'confetti-piece';
+    el.style.left = Math.random() * 100 + 'vw';
+    el.style.top  = '-20px';
+    el.style.background = colors[Math.floor(Math.random() * colors.length)];
+    el.style.transform = `rotate(${Math.random()*360}deg)`;
+    el.style.animationDuration = (1.5 + Math.random() * 2) + 's';
+    el.style.animationDelay   = (Math.random() * 0.8) + 's';
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 4000);
+  }
+}
+
+// ── Completion ───────────────────────────────────────────────
+function showCompletion() {
+  launchConfetti(); launchConfetti();
+  const stars = score >= 90 ? '⭐⭐⭐' : score >= 60 ? '⭐⭐' : '⭐';
+  document.getElementById('final-score-msg').textContent =
+    `You scored ${score} points! ${stars}`;
+  document.getElementById('completion').classList.add('show');
+  setTimeout(() => speak(`Congratulations! You're an amazing pizza chef! You scored ${score} points!`), 600);
+}
+
+function restartGame() {
+  document.getElementById('completion').classList.remove('show');
+  score = 0; roundIndex = 0;
+  updateScoreUI();
+  buildQueue();
+  loadRound();
+}
+</script>
+</body>
+</html>
